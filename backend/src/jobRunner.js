@@ -1,95 +1,94 @@
-// ================================================================
-//  src/jobRunner.js
-//  Orchestrates the full pipeline:
-//    scrape → deduplicate → score → filter → alert (email + SMS)
-// ================================================================
-
-const { scrapeAll }                      = require("./scrapers");
+const { fetchJobsFromAPIs } = require("./apiJobs"); // your API file
 const { assignIds, deduplicate, filterAndRank } = require("./scorer");
-const { sendEmailAlert }                 = require("./emailService");
-const { sendSMSAlert, sendWhatsAppAlert }= require("./smsService");
-const { setLastRun, setRunning, saveJobs, isAlreadyAlerted, markAlerted } = require("./store");
-const logger                             = require("./logger");
+const { sendEmail } = require("./mailer");
+const logger = require("./logger");
 
-// ── Main pipeline ────────────────────────────────────────────────
-async function runJobSearch() {
-  // Guard: prevent overlapping runs
-  if (global.__jobRunnerActive) {
-    logger.warn("[Runner] Already running — skipping this trigger");
-    return;
-  }
-  global.__jobRunnerActive = true;
-  setRunning(true);
+// ✅ APPLY FILTERS HERE
+function applyFilters(jobs, filters = {}) {
+  const { keyword, country, type } = filters;
 
-  const startTime = Date.now();
-  logger.info("=".repeat(56));
-  logger.info("⚡ JobPulse AI — pipeline started");
-  logger.info("=".repeat(56));
+  return jobs.filter(job => {
+    const text = (
+      job.title +
+      " " +
+      job.company +
+      " " +
+      job.location +
+      " " +
+      (job.description || "")
+    ).toLowerCase();
 
+    // 🔹 KEYWORD FILTER
+    if (keyword && !text.includes(keyword.toLowerCase())) {
+      return false;
+    }
+
+    // 🔹 COUNTRY FILTER
+    if (country) {
+      const loc = (job.location || "").toLowerCase();
+
+      if (country.toLowerCase() === "india") {
+        if (!loc.includes("india")) return false;
+      } 
+      else if (country.toLowerCase() === "remote") {
+        if (!loc.includes("remote")) return false;
+      } 
+      else {
+        // other countries → exclude India
+        if (loc.includes("india")) return false;
+      }
+    }
+
+    // 🔹 TYPE FILTER (IMPORTANT FIX)
+    if (type) {
+      const t = text;
+
+      if (type === "internship") {
+        if (!t.includes("intern")) return false;
+      }
+
+      if (type === "job") {
+        if (t.includes("intern")) return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+// 🚀 MAIN FUNCTION
+async function runJobSearch(filters = {}) {
   try {
-    // ── Step 1: Scrape ──────────────────────────────────────────
-    logger.info("📡 Step 1/4 — Scraping job platforms...");
-    const rawJobs = await scrapeAll();
+    logger.info("📡 Step 1 — Fetching jobs...");
 
-    if (rawJobs.length === 0) {
-      logger.warn("⚠️  No jobs scraped. All platforms may have blocked or changed structure.");
-      setLastRun(new Date().toISOString());
+    let jobs = await fetchJobsFromAPIs();
+
+    logger.info(`🌐 Total fetched: ${jobs.length}`);
+
+    // ✅ APPLY FILTERS
+    jobs = applyFilters(jobs, filters);
+
+    logger.info(`🎯 After filters: ${jobs.length}`);
+
+    // Step 2
+    jobs = assignIds(jobs);
+    jobs = deduplicate(jobs);
+
+    // Step 3
+    const finalJobs = filterAndRank(jobs);
+
+    if (finalJobs.length === 0) {
+      logger.info("⚠️ No matching jobs after filtering");
       return;
     }
 
-    // ── Step 2: Deduplicate ─────────────────────────────────────
-    logger.info("🔁 Step 2/4 — Deduplicating...");
-    const withIds = assignIds(rawJobs);
-    const unique  = deduplicate(withIds);
+    // Step 4
+    await sendEmail(finalJobs);
 
-    // Remove jobs already alerted in this session
-    const fresh = unique.filter(j => !isAlreadyAlerted(j.id));
-    logger.info(`✨ Fresh (not yet alerted): ${fresh.length} jobs`);
-
-    // ── Step 3: Score & filter ──────────────────────────────────
-    logger.info("🤖 Step 3/4 — AI scoring & filtering...");
-    const topJobs = filterAndRank(fresh);
-
-    if (topJobs.length === 0) {
-      logger.info("ℹ️  No high-match jobs found today — no alert sent.");
-      setLastRun(new Date().toISOString());
-      saveJobs([]);
-      return;
-    }
-
-    // ── Step 4: Send alerts ─────────────────────────────────────
-    logger.info(`📬 Step 4/4 — Sending alerts for ${topJobs.length} jobs...`);
-
-    // Email (always on)
-    await sendEmailAlert(topJobs);
-
-    // SMS (optional — only if Twilio configured)
-    await sendSMSAlert(topJobs);
-
-    // WhatsApp (optional — only if Twilio WhatsApp configured)
-    await sendWhatsAppAlert(topJobs);
-
-    // Mark as alerted (prevent duplicates next run)
-    topJobs.forEach(j => markAlerted(j.id));
-
-    // Persist to store for dashboard
-    saveJobs(topJobs);
-    setLastRun(new Date().toISOString());
-
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-    logger.info("=".repeat(56));
-    logger.info(`✅ Pipeline complete in ${elapsed}s — ${topJobs.length} jobs sent`);
-    logger.info("=".repeat(56));
-
-    return topJobs;
-
+    logger.info(`📧 Email sent with ${finalJobs.length} jobs`);
   } catch (err) {
     logger.error("❌ Pipeline failed:", err.message);
-    logger.error(err.stack);
     throw err;
-  } finally {
-    global.__jobRunnerActive = false;
-    setRunning(false);
   }
 }
 
