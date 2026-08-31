@@ -1,0 +1,42 @@
+{
+  "name": "Prithviraj Dhavan",
+  "email": "crazyboyyy2021@gmail.com",
+  "skills": [
+    "React",
+    "Next.js",
+    "JavaScript",
+    "TypeScript",
+    "HTML5",
+    "CSS3",
+    "TailwindCSS",
+    "Bootstrap",
+    "Node.js",
+    "Express.js",
+    "Python",
+    "Django",
+    "Java",
+    "Golang",
+    "MongoDB",
+    "MySQL",
+    "Redis",
+    "REST API",
+    "Docker",
+    "AWS",
+    "GCP",
+    "Git",
+    "CI/CD",
+    "Artificial Intelligence",
+    "LLM"
+  ],
+  "minMatchScore": 20,
+  "maxJobsPerEmail": 15,
+  "jobTypeKeywords": [
+    "intern",
+    "internship",
+    "fresher"
+  ],
+  "locationKeywords": [
+    "remote",
+    "india"
+  ]
+}

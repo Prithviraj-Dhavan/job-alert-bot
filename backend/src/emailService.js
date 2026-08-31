@@ -137,7 +137,7 @@ function buildHTML(jobs) {
     <td style="background:#ffffff;border-left:1px solid #e4e4ef;border-right:1px solid #e4e4ef;padding:0 32px 20px;">
       <p style="margin:0;font-size:15px;color:#374151;line-height:1.6;">
         Hey <strong style="color:#0f0f1a;">${esc(PROFILE.name)}</strong> 👋 &nbsp;
-        Here are today's best-matched jobs for your profile. Each one was scored against your skills in <strong>Next.js, React, Node.js, MERN, TypeScript</strong> and more.
+        Here are today's best-matched jobs for your profile. Each one was scored against your skills in <strong>${(PROFILE.skills || []).slice(0, 5).join(", ") || "software development"}</strong> and more.
       </p>
     </td>
   </tr>

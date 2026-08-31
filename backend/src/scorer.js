@@ -3,7 +3,7 @@
 // ================================================================
 
 const crypto = require("crypto");
-const PROFILE = require("./profile");   // ✅ CORRECT IMPORT
+const { PROFILE } = require("./profile");   // ✅ CORRECT IMPORT
 const logger = require("./logger");
 
 // ── Create ID ───────────────────────────────────────────────────

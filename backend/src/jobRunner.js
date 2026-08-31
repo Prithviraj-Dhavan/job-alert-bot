@@ -1,6 +1,7 @@
 const { fetchJobsFromAPIs } = require("./apiJobs"); // your API file
 const { assignIds, deduplicate, filterAndRank } = require("./scorer");
-const { sendEmail } = require("./mailer");
+const { sendEmailAlert } = require("./emailService");
+const { getState, saveState } = require("./store");
 const logger = require("./logger");
 
 // ✅ APPLY FILTERS HERE
@@ -77,15 +78,24 @@ async function runJobSearch(filters = {}) {
     // Step 3
     const finalJobs = filterAndRank(jobs);
 
+    // Update state
+    const state = getState();
+    state.lastRun = new Date().toISOString();
+    state.latestMatchedJobs = finalJobs;
+
     if (finalJobs.length === 0) {
       logger.info("⚠️ No matching jobs after filtering");
-      return;
+      saveState(state);
+      return [];
     }
 
     // Step 4
-    await sendEmail(finalJobs);
+    await sendEmailAlert(finalJobs);
+    state.totalAlertsSent += 1;
+    saveState(state);
 
     logger.info(`📧 Email sent with ${finalJobs.length} jobs`);
+    return finalJobs;
   } catch (err) {
     logger.error("❌ Pipeline failed:", err.message);
     throw err;

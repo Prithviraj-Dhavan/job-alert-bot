@@ -24,15 +24,10 @@ app.use(cors());
 app.use(express.json());
 
 // ✅ IMPORTANT CHANGE HERE
-app.use(express.static(path.join(__dirname, "../frontend/public")));
+app.use(express.static(path.join(__dirname, "../frontend/dist")));
 
 // ─── API Routes ──────────────────────────────────────────────────
 app.use("/api", routes);
-
-// ─── Dashboard (serve frontend index.html) ───────────────────────
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "../frontend/public/index.html"));
-});
 
 // ─── Health check ────────────────────────────────────────────────
 app.get("/health", (req, res) => {
@@ -44,6 +39,11 @@ app.get("/health", (req, res) => {
     totalSent: state.totalAlertsSent,
     nextRun: "Daily 9:00 AM IST",
   });
+});
+
+// ─── Dashboard (serve frontend index.html) ───────────────────────
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "../frontend/dist/index.html"));
 });
 
 // ─── Cron Jobs ───────────────────────────────────────────────────
