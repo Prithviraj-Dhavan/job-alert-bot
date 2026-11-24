@@ -8,35 +8,29 @@ export default function ToastContainer({ toasts, onDismiss }) {
     <div className="toast-stack">
       {toasts.map((toast) => {
         let Icon = CheckCircle2;
-        let iconColor = "var(--emerald)";
-        if (toast.type === "error") {
-          Icon = AlertCircle;
-          iconColor = "var(--rose)";
-        } else if (toast.type === "info") {
-          Icon = Info;
-          iconColor = "var(--cyan)";
-        }
+        let iconColor = "var(--green)";
+        if (toast.type === "error") { Icon = AlertCircle; iconColor = "var(--red)"; }
+        else if (toast.type === "info") { Icon = Info; iconColor = "var(--teal)"; }
 
         return (
           <div key={toast.id} className={`toast-item ${toast.type || "success"}`}>
-            <Icon size={18} color={iconColor} style={{ flexShrink: 0 }} />
-            <div style={{ flex: 1, wordBreak: "break-word" }}>
+            <Icon size={17} color={iconColor} style={{ flexShrink: 0 }} />
+            <div style={{ flex: 1, wordBreak: "break-word", fontSize: 13, lineHeight: 1.5 }}>
               {toast.message}
             </div>
             {onDismiss && (
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => onDismiss(toast.id)}
-                style={{ 
-                  background: "transparent", 
-                  border: "none", 
-                  color: "var(--text-muted)", 
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center"
+                style={{
+                  background: "transparent", border: "none",
+                  color: "var(--text-muted)", cursor: "pointer",
+                  display: "flex", alignItems: "center", flexShrink: 0,
+                  padding: 2, borderRadius: 4,
+                  transition: "color 0.15s ease"
                 }}
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             )}
           </div>

@@ -1,148 +1,193 @@
 import React from "react";
-import { 
-  X, 
-  Building2, 
-  MapPin, 
-  ExternalLink, 
-  DollarSign, 
-  Globe, 
-  Calendar, 
-  Sparkles, 
-  CheckCircle2, 
-  Share2,
-  Copy
+import {
+  X,
+  MapPin,
+  ExternalLink,
+  DollarSign,
+  Globe,
+  Calendar,
+  Sparkles,
+  CheckCircle2,
+  Copy,
+  Bookmark,
+  BookmarkCheck,
+  TrendingUp
 } from "lucide-react";
 
-export default function JobModal({ 
-  job, 
-  isOpen, 
-  onClose, 
+const AVATAR_COLORS = [
+  ["#2563eb","#3b82f6"],["#0891b2","#06b6d4"],["#059669","#10b981"],
+  ["#d97706","#f59e0b"],["#7c3aed","#8b5cf6"],["#db2777","#ec4899"],
+  ["#4f46e5","#6366f1"],["#0284c7","#38bdf8"],
+];
+
+function getAvatarColor(name = "") {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+export default function JobModal({
+  job,
+  isOpen,
+  onClose,
   onCopyLink,
   isBookmarked,
-  onToggleBookmark 
+  onToggleBookmark
 }) {
   if (!isOpen || !job) return null;
 
   const score = job.matchScore || 0;
-  let scoreBadgeColor = "rgba(16, 185, 129, 0.2)";
-  let scoreTextColor = "#34d399";
-  if (score < 50) {
-    scoreBadgeColor = "rgba(244, 63, 94, 0.2)";
-    scoreTextColor = "#fb7185";
-  } else if (score < 80) {
-    scoreBadgeColor = "rgba(6, 182, 212, 0.2)";
-    scoreTextColor = "#38bdf8";
-  }
+  const scoreClass = score >= 80 ? "excellent" : score >= 50 ? "good" : "low";
+  const [from, to] = getAvatarColor(job.company || "J");
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-dialog" onClick={e => e.stopPropagation()}>
+
         {/* Header */}
         <div className="modal-dialog-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div className="company-logo" style={{ width: 48, height: 48, fontSize: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+            <div
+              className="company-logo"
+              style={{
+                width: 46, height: 46, fontSize: 19, borderRadius: 12,
+                background: `linear-gradient(135deg, ${from}, ${to})`,
+                flexShrink: 0
+              }}
+            >
               {(job.company || "J").charAt(0).toUpperCase()}
             </div>
-            <div>
-              <h2 style={{ fontSize: 18, marginBottom: 2 }}>{job.title}</h2>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 13 }}>
-                <span style={{ fontWeight: 600 }}>{job.company}</span>
-                <span>•</span>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ fontSize: 17, marginBottom: 3, letterSpacing: "-0.025em" }}>
+                {job.title}
+              </h2>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-muted)", fontSize: 13 }}>
+                <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>{job.company}</span>
+                <span>·</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                  <MapPin size={12} />
-                  {job.location}
+                  <MapPin size={12} /> {job.location || "Remote"}
                 </span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div 
-              style={{ 
-                padding: "6px 14px", 
-                borderRadius: "var(--radius-full)", 
-                background: scoreBadgeColor, 
-                color: scoreTextColor,
-                fontWeight: 800,
-                fontSize: 13,
-                border: `1px solid ${scoreTextColor}44`
-              }}
-            >
+          <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
+            <span className={`match-score-badge ${scoreClass}`}>
+              {score >= 80 && <TrendingUp size={11} style={{ marginRight: 3 }} />}
               {score}% Match
-            </div>
-
-            <button 
-              type="button" 
-              className="btn-icon" 
-              onClick={onClose}
-              style={{ borderRadius: "50%" }}
-            >
-              <X size={18} />
+            </span>
+            <button type="button" className="modal-close-btn" onClick={onClose}>
+              <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Modal Body */}
+        {/* Body */}
         <div className="modal-dialog-body">
-          {/* Key Job Metadata Grid */}
-          <div style={{ 
-            display: "grid", 
-            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", 
-            gap: 12, 
-            marginBottom: 24,
-            padding: 16,
-            background: "rgba(10, 15, 36, 0.6)",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--border-subtle)"
-          }}>
+
+          {/* Info grid */}
+          <div className="info-grid">
             <div>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Compensation</span>
-              <p style={{ fontWeight: 700, color: "var(--emerald)", marginTop: 2, display: "flex", alignItems: "center", gap: 4 }}>
-                <DollarSign size={14} />
+              <div className="info-cell-label">Compensation</div>
+              <div className="info-cell-value" style={{ color: "var(--green)" }}>
+                <DollarSign size={13} />
                 {job.salary && job.salary !== "Not specified" ? job.salary : "Competitive"}
-              </p>
+              </div>
             </div>
             <div>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Source Platform</span>
-              <p style={{ fontWeight: 600, color: "var(--cyan)", marginTop: 2, display: "flex", alignItems: "center", gap: 4 }}>
-                <Globe size={14} />
+              <div className="info-cell-label">Platform</div>
+              <div className="info-cell-value" style={{ color: "var(--teal)" }}>
+                <Globe size={13} />
                 {job.platform || "API Feed"}
-              </p>
+              </div>
             </div>
             <div>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Posted Timeline</span>
-              <p style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: 2, display: "flex", alignItems: "center", gap: 4 }}>
-                <Calendar size={14} />
+              <div className="info-cell-label">Posted</div>
+              <div className="info-cell-value">
+                <Calendar size={13} />
                 {job.postedAgo || "Recently"}
-              </p>
+              </div>
             </div>
+            {job.semanticScore && (
+              <div>
+                <div className="info-cell-label">Vector Score</div>
+                <div className="info-cell-value" style={{ color: "var(--violet-text)" }}>
+                  {job.semanticScore}% semantic
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Matched Skills Overview */}
+          {/* AI explanation */}
+          {job.whyThisFitsYou && job.whyThisFitsYou.length > 0 && (
+            <div style={{
+              marginBottom: 22,
+              padding: "14px 16px",
+              background: "var(--accent-dim)",
+              borderRadius: "var(--r-lg)",
+              border: "1px solid var(--border-accent)",
+              borderLeft: "3px solid var(--accent)"
+            }}>
+              <div style={{
+                display: "flex", justifyContent: "space-between",
+                alignItems: "center", marginBottom: 10
+              }}>
+                <h4 style={{
+                  fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.07em",
+                  color: "var(--accent-text)", margin: 0,
+                  display: "flex", alignItems: "center", gap: 7, fontWeight: 700
+                }}>
+                  <Sparkles size={13} />
+                  Groq AI · Why This Fits You
+                </h4>
+                {job.verdict && (
+                  <span style={{
+                    fontSize: 11, background: "var(--bg-elevated)",
+                    color: "var(--text-secondary)", padding: "2px 9px",
+                    borderRadius: "var(--r-full)", fontWeight: 600,
+                    border: "1px solid var(--border-default)"
+                  }}>
+                    {job.verdict}
+                  </span>
+                )}
+              </div>
+              <ul style={{
+                margin: 0, paddingLeft: 18,
+                color: "var(--text-primary)", fontSize: "13.5px", lineHeight: 1.65
+              }}>
+                {job.whyThisFitsYou.map((reason, idx) => (
+                  <li key={idx} style={{ marginBottom: 4 }}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Matched skills */}
           {job.matchedSkills && job.matchedSkills.length > 0 && (
-            <div style={{ marginBottom: 24 }}>
-              <h4 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                <Sparkles size={14} color="var(--violet)" />
-                Detected Skills Matching Your Resume
+            <div style={{ marginBottom: 22 }}>
+              <h4 style={{
+                fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.07em",
+                color: "var(--text-muted)", marginBottom: 10,
+                display: "flex", alignItems: "center", gap: 6, fontWeight: 700
+              }}>
+                <CheckCircle2 size={13} color="var(--green)" />
+                Matched Skills
               </h4>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                 {job.matchedSkills.map((skill, idx) => (
-                  <span 
-                    key={idx} 
-                    style={{ 
-                      padding: "5px 12px", 
-                      background: "rgba(139, 92, 246, 0.15)", 
-                      color: "#c4b5fd", 
-                      border: "1px solid rgba(139, 92, 246, 0.35)", 
-                      borderRadius: 8, 
-                      fontSize: 12,
-                      fontWeight: 600,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 5
+                  <span
+                    key={idx}
+                    style={{
+                      padding: "4px 11px",
+                      background: "var(--accent-dim)",
+                      color: "var(--accent-text)",
+                      border: "1px solid rgba(99,102,241,0.2)",
+                      borderRadius: "var(--r-md)",
+                      fontSize: 12.5, fontWeight: 600,
+                      display: "flex", alignItems: "center", gap: 5
                     }}
                   >
-                    <CheckCircle2 size={12} color="var(--emerald)" />
+                    <CheckCircle2 size={11} color="var(--green)" />
                     {skill}
                   </span>
                 ))}
@@ -150,58 +195,45 @@ export default function JobModal({
             </div>
           )}
 
-          {/* Full Job Description */}
+          {/* Full description */}
           <div>
-            <h4 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 12 }}>
-              Full Role Description
+            <h4 style={{
+              fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.07em",
+              color: "var(--text-muted)", marginBottom: 12, fontWeight: 700
+            }}>
+              Role Description
             </h4>
-            <div 
-              style={{ 
-                background: "rgba(6, 9, 20, 0.6)", 
-                padding: 20, 
-                borderRadius: "var(--radius-md)", 
+            <div
+              style={{
+                background: "var(--bg-elevated)",
+                padding: "16px 18px",
+                borderRadius: "var(--r-lg)",
                 border: "1px solid var(--border-subtle)",
-                maxHeight: 320,
+                maxHeight: 300,
                 overflowY: "auto",
-                whiteSpace: "pre-wrap",
                 fontSize: 13.5,
-                lineHeight: 1.7,
+                lineHeight: 1.75,
                 color: "var(--text-secondary)"
               }}
-              dangerouslySetInnerHTML={{ 
-                __html: job.description || "<p>No detailed description provided by the source board.</p>" 
+              dangerouslySetInnerHTML={{
+                __html: job.description || "<p>No description provided by the source board.</p>"
               }}
             />
           </div>
         </div>
 
-        {/* Footer Actions */}
+        {/* Footer */}
         <div className="modal-dialog-footer">
-          <button 
-            type="button" 
-            className="btn-secondary" 
-            onClick={() => onCopyLink(job.applyLink)}
-          >
-            <Copy size={14} />
-            <span>Copy Link</span>
+          <button type="button" className="btn-secondary" onClick={() => onCopyLink(job.applyLink)}>
+            <Copy size={13} />
+            Copy Link
           </button>
-
-          <button 
-            type="button" 
-            className="btn-secondary" 
-            onClick={() => onToggleBookmark(job)}
-          >
-            <span>{isBookmarked ? "★ Bookmarked" : "☆ Save Job"}</span>
+          <button type="button" className="btn-secondary" onClick={() => onToggleBookmark(job)}>
+            {isBookmarked ? <><BookmarkCheck size={13} /> Bookmarked</> : <><Bookmark size={13} /> Save Job</>}
           </button>
-
-          <a 
-            href={job.applyLink} 
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="btn-primary"
-          >
-            <span>Direct Application</span>
-            <ExternalLink size={14} />
+          <a href={job.applyLink} target="_blank" rel="noopener noreferrer" className="btn-primary">
+            Quick Apply
+            <ExternalLink size={13} />
           </a>
         </div>
       </div>
