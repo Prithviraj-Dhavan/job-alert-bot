@@ -1,20 +1,48 @@
-const { fetchJobsFromAPIs } = require("./apiJobs"); // your API file
+// ================================================================
+//  src/jobRunner.js
+//  Orchestrates job search, filtering, hybrid pgvector scoring,
+//  and Groq LLM grounded explanations.
+// ================================================================
+
+const { fetchJobsFromAPIs } = require("./apiJobs");
 const { assignIds, deduplicate, filterAndRank } = require("./scorer");
 const { sendEmailAlert } = require("./emailService");
 const { getState, saveState } = require("./store");
+const { getProfile } = require("./profile");
+const { updateLastAlertSent } = require("./userStore");
+const { matchAndExplainViaAI } = require("./aiClient");
 const logger = require("./logger");
 
-// ✅ APPLY FILTERS HERE
+// Simple short-lived in-memory cache for API jobs (3 minutes) to avoid repeated API rate limits
+let cachedRawJobs = null;
+let lastFetchTime = 0;
+const CACHE_TTL_MS = 3 * 60 * 1000;
+
+async function getRawJobs(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedRawJobs && (now - lastFetchTime) < CACHE_TTL_MS) {
+    logger.info(`📦 Using cached API jobs (${cachedRawJobs.length} listings)`);
+    return cachedRawJobs;
+  }
+
+  logger.info("📡 Fetching fresh jobs from job APIs...");
+  const jobs = await fetchJobsFromAPIs();
+  cachedRawJobs = jobs;
+  lastFetchTime = now;
+  return jobs;
+}
+
+// ── Apply search filters ─────────────────────────────────────────
 function applyFilters(jobs, filters = {}) {
   const { keyword, country, type } = filters;
 
   return jobs.filter(job => {
     const text = (
-      job.title +
+      (job.title || "") +
       " " +
-      job.company +
+      (job.company || "") +
       " " +
-      job.location +
+      (job.location || "") +
       " " +
       (job.description || "")
     ).toLowerCase();
@@ -30,24 +58,19 @@ function applyFilters(jobs, filters = {}) {
 
       if (country.toLowerCase() === "india") {
         if (!loc.includes("india")) return false;
-      } 
-      else if (country.toLowerCase() === "remote") {
+      } else if (country.toLowerCase() === "remote") {
         if (!loc.includes("remote")) return false;
-      } 
-      else {
-        // other countries → exclude India
+      } else {
         if (loc.includes("india")) return false;
       }
     }
 
-    // 🔹 TYPE FILTER (IMPORTANT FIX)
+    // 🔹 TYPE FILTER
     if (type) {
       const t = text;
-
       if (type === "internship") {
         if (!t.includes("intern")) return false;
       }
-
       if (type === "job") {
         if (t.includes("intern")) return false;
       }
@@ -57,44 +80,54 @@ function applyFilters(jobs, filters = {}) {
   });
 }
 
-// 🚀 MAIN FUNCTION
-async function runJobSearch(filters = {}) {
+// ── MAIN PIPELINE FUNCTION (HYBRID RETRIEVAL + GROQ EXPLANATIONS) ───
+async function runJobSearch(filters = {}, targetProfile = null, options = { sendEmail: true }) {
   try {
-    logger.info("📡 Step 1 — Fetching jobs...");
+    const profile = targetProfile || getProfile();
 
-    let jobs = await fetchJobsFromAPIs();
+    let jobs = await getRawJobs(Boolean(options.forceRefresh));
+    logger.info(`🌐 Total jobs in pool: ${jobs.length}`);
 
-    logger.info(`🌐 Total fetched: ${jobs.length}`);
-
-    // ✅ APPLY FILTERS
+    // Apply filters
     jobs = applyFilters(jobs, filters);
+    logger.info(`🎯 After search filters: ${jobs.length}`);
 
-    logger.info(`🎯 After filters: ${jobs.length}`);
-
-    // Step 2
+    // Dedup and assign IDs
     jobs = assignIds(jobs);
     jobs = deduplicate(jobs);
 
-    // Step 3
-    const finalJobs = filterAndRank(jobs);
+    let finalJobs = [];
 
-    // Update state
+    // 1. Try Hybrid Vector Search & Groq LLM Explanations via FastAPI Microservice
+    const aiResults = await matchAndExplainViaAI(profile, jobs);
+    if (aiResults && aiResults.length > 0) {
+      finalJobs = aiResults;
+      logger.info(`⚡ Ranked ${finalJobs.length} jobs using FastAPI + pgvector + Groq`);
+    } else {
+      // 2. Fallback to local scoring engine if AI service is temporarily offline
+      logger.info("ℹ️ Using local scoring engine fallback");
+      finalJobs = filterAndRank(jobs, profile);
+    }
+
+    // Update global dashboard state
     const state = getState();
     state.lastRun = new Date().toISOString();
     state.latestMatchedJobs = finalJobs;
 
     if (finalJobs.length === 0) {
-      logger.info("⚠️ No matching jobs after filtering");
+      logger.info(`⚠️ No matching jobs found for ${profile.email || "user"}`);
       saveState(state);
       return [];
     }
 
-    // Step 4
-    await sendEmailAlert(finalJobs);
-    state.totalAlertsSent += 1;
-    saveState(state);
+    // Send email alert if enabled
+    if (options.sendEmail !== false) {
+      await sendEmailAlert(finalJobs, profile);
+      state.totalAlertsSent = (state.totalAlertsSent || 0) + 1;
+      logger.info(`📧 Dispatched alert email to ${profile.email} with ${finalJobs.length} jobs`);
+    }
 
-    logger.info(`📧 Email sent with ${finalJobs.length} jobs`);
+    saveState(state);
     return finalJobs;
   } catch (err) {
     logger.error("❌ Pipeline failed:", err.message);
@@ -102,4 +135,38 @@ async function runJobSearch(filters = {}) {
   }
 }
 
-module.exports = { runJobSearch };
+// ── Scheduled Alert Runner for a Specific User ───────────────────
+async function runAlertForUser(user) {
+  if (!user || !user.email) {
+    logger.warn("[AlertRunner] Cannot run alert: user or email missing");
+    return [];
+  }
+
+  const tz = user.timezone || "Asia/Kolkata";
+  const todayDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  logger.info(`⚡ Running scheduled alert for ${user.email} (${user.name}) at ${user.alertTime || "09:00"} (${tz})`);
+
+  try {
+    const finalJobs = await runJobSearch({}, user, { sendEmail: true });
+
+    // Mark as sent for today so it doesn't trigger again today
+    updateLastAlertSent(user.email, todayDate);
+
+    logger.info(`✅ Scheduled alert successfully processed for ${user.email}`);
+    return finalJobs;
+  } catch (err) {
+    logger.error(`❌ Failed scheduled alert for ${user.email}:`, err.message);
+    throw err;
+  }
+}
+
+module.exports = {
+  runJobSearch,
+  runAlertForUser,
+};
