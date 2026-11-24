@@ -1,175 +1,154 @@
 import React from "react";
-import { 
-  Building2, 
-  MapPin, 
-  ExternalLink, 
-  DollarSign, 
-  Globe, 
-  Calendar, 
-  Bookmark, 
+import {
+  MapPin,
+  ExternalLink,
+  DollarSign,
+  Bookmark,
   BookmarkCheck,
-  Eye,
-  Sparkles
+  Sparkles,
+  CheckCircle2,
+  Calendar
 } from "lucide-react";
 
-export default function JobCard({ 
-  job, 
-  isBookmarked, 
-  onToggleBookmark, 
-  onViewDetails 
+// Company avatar color palette (deterministic from name)
+const AVATAR_COLORS = [
+  ["#2563eb", "#3b82f6"],
+  ["#0891b2", "#06b6d4"],
+  ["#059669", "#10b981"],
+  ["#d97706", "#f59e0b"],
+  ["#7c3aed", "#8b5cf6"],
+  ["#db2777", "#ec4899"],
+  ["#4f46e5", "#6366f1"],
+  ["#0284c7", "#38bdf8"],
+];
+
+function getAvatarColor(name = "") {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const idx = Math.abs(hash) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[idx];
+}
+
+export default function JobCard({
+  job,
+  isBookmarked,
+  onToggleBookmark,
+  isSelected,
+  onSelect
 }) {
   const score = job.matchScore || 0;
-  
-  // Dynamic color for score gauge
-  let strokeColor = "#10b981"; // emerald for >= 80
-  let scoreClass = "text-emerald";
-  if (score < 50) {
-    strokeColor = "#f43f5e"; // rose
-    scoreClass = "text-rose";
-  } else if (score < 80) {
-    strokeColor = "#06b6d4"; // cyan
-    scoreClass = "text-cyan";
-  }
+  const [from, to] = getAvatarColor(job.company || "J");
 
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (score / 100) * circumference;
-
-  // Clean description snippet
-  const cleanDescription = (job.description || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const scoreClass =
+    score >= 80 ? "excellent" : score >= 50 ? "good" : "low";
 
   const companyInitial = (job.company || "J").charAt(0).toUpperCase();
 
+  const isRemote =
+    (job.location || "").toLowerCase().includes("remote") ||
+    (job.title || "").toLowerCase().includes("remote");
+
   return (
-    <div className="job-card">
-      <div className="job-card-top">
-        <div className="company-avatar-title">
-          <div className="company-logo">
-            {companyInitial}
-          </div>
-          <div className="job-title-company">
-            <h3 title={job.title}>{job.title}</h3>
-            <div className="company-loc">
-              <span>{job.company || "Unknown Company"}</span>
-              <span>•</span>
-              <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                <MapPin size={12} />
-                {job.location || "Remote"}
-              </span>
-            </div>
-          </div>
+    <div
+      className={`simplify-job-card ${isSelected ? "active" : ""}`}
+      onClick={onSelect}
+    >
+      {/* Top section: Logo + Title/Company + Score Badge */}
+      <div className="simplify-card-top">
+        <div
+          className="simplify-card-logo"
+          style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}
+        >
+          {companyInitial}
         </div>
-
-        {/* Circular Match Gauge */}
-        <div className="match-gauge-circle" title={`${score}% Match Score`}>
-          <svg width="48" height="48" viewBox="0 0 48 48">
-            <circle
-              className="gauge-bg"
-              cx="24"
-              cy="24"
-              r={radius}
-              strokeWidth="4"
-              fill="transparent"
-            />
-            <circle
-              className="gauge-val"
-              cx="24"
-              cy="24"
-              r={radius}
-              strokeWidth="4"
-              fill="transparent"
-              stroke={strokeColor}
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-            />
-          </svg>
-          <span className={`match-gauge-score-text ${scoreClass}`}>
-            {score}%
-          </span>
-        </div>
-      </div>
-
-      {/* Meta Badges */}
-      <div className="job-meta-badges">
-        <span className="badge-tag badge-salary">
-          <DollarSign size={11} />
-          {job.salary && job.salary !== "Not specified" ? job.salary : "Competitive"}
-        </span>
-        <span className="badge-tag badge-platform">
-          <Globe size={11} />
-          {job.platform || "Direct"}
-        </span>
-        {job.postedAgo && (
-          <span className="badge-tag badge-date">
-            <Calendar size={11} />
-            {job.postedAgo}
-          </span>
-        )}
-      </div>
-
-      {/* Description Snippet */}
-      {cleanDescription && (
-        <p className="job-snippet">
-          {cleanDescription.slice(0, 160)}
-          {cleanDescription.length > 160 ? "..." : ""}
-        </p>
-      )}
-
-      {/* Matched Skills Chips */}
-      {job.matchedSkills && job.matchedSkills.length > 0 && (
-        <div className="job-skills-chips">
-          <span style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
-            <Sparkles size={11} color="var(--cyan)" />
-            Skills:
-          </span>
-          {job.matchedSkills.slice(0, 5).map((skill, idx) => (
-            <span key={idx} className="skill-chip">
-              {skill}
+        <div className="simplify-card-info">
+          <div className="simplify-card-title" title={job.title}>
+            {job.title}
+          </div>
+          <div className="simplify-card-company">
+            <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>
+              {job.company || "Confidential"}
             </span>
-          ))}
-          {job.matchedSkills.length > 5 && (
-            <span className="skill-chip" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-secondary)" }}>
-              +{job.matchedSkills.length - 5}
+            <span style={{ color: "var(--accent)", display: "inline-flex" }}>
+              <CheckCircle2 size={11} />
+            </span>
+            <span>·</span>
+            <MapPin size={11} />
+            <span>{job.location || "Remote"}</span>
+          </div>
+        </div>
+
+        {/* Simplify Match Badge */}
+        <span className={`match-score-badge ${scoreClass}`} style={{ fontSize: 11, padding: "3px 9px" }}>
+          <Sparkles size={10} />
+          {score}%
+        </span>
+      </div>
+
+      {/* Footer tags */}
+      <div className="simplify-card-footer">
+        <div className="simplify-card-tags">
+          <span className="badge-tag badge-salary" style={{ fontSize: 11, padding: "2px 8px" }}>
+            <DollarSign size={10} />
+            {job.salary && job.salary !== "Not specified" ? job.salary : "Competitive"}
+          </span>
+
+          {isRemote && (
+            <span
+              className="badge-tag"
+              style={{
+                fontSize: 11,
+                padding: "2px 8px",
+                background: "rgba(16,185,129,0.08)",
+                color: "var(--green-bright)",
+                borderColor: "rgba(16,185,129,0.2)"
+              }}
+            >
+              Remote
+            </span>
+          )}
+
+          {job.platform && (
+            <span
+              className="badge-tag"
+              style={{
+                fontSize: 11,
+                padding: "2px 8px",
+                background: "var(--bg-elevated)",
+                color: "var(--text-muted)",
+                borderColor: "var(--border-subtle)"
+              }}
+            >
+              {job.platform}
+            </span>
+          )}
+
+          {job.postedAgo && (
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              {job.postedAgo}
             </span>
           )}
         </div>
-      )}
 
-      {/* Action Footer */}
-      <div className="job-card-actions">
-        <div style={{ display: "flex", gap: 8 }}>
-          <button 
-            type="button"
-            className="btn-icon" 
-            title={isBookmarked ? "Remove from bookmarks" : "Save job"}
-            onClick={() => onToggleBookmark(job)}
-            style={{ color: isBookmarked ? "var(--amber)" : "var(--text-secondary)" }}
-          >
-            {isBookmarked ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-          </button>
-
-          <button 
-            type="button"
-            className="btn-icon" 
-            title="Inspect full details"
-            onClick={() => onViewDetails(job)}
-          >
-            <Eye size={17} />
-          </button>
-        </div>
-
-        <a 
-          href={job.applyLink} 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="apply-btn"
+        {/* Quick Bookmark button */}
+        <button
+          type="button"
+          className="btn-icon"
+          style={{ width: 26, height: 26, borderRadius: 6 }}
+          title={isBookmarked ? "Remove saved" : "Save job"}
+          onClick={e => {
+            e.stopPropagation();
+            onToggleBookmark(job);
+          }}
         >
-          <span>Apply Now</span>
-          <ExternalLink size={13} />
-        </a>
+          {isBookmarked ? (
+            <BookmarkCheck size={13} color="var(--amber)" />
+          ) : (
+            <Bookmark size={13} />
+          )}
+        </button>
       </div>
     </div>
   );
