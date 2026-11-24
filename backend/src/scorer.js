@@ -1,9 +1,9 @@
 // ================================================================
-//  FINAL SCORER (FULLY FIXED - NO ERRORS)
+//  FINAL SCORER (USER-AWARE & DYNAMIC)
 // ================================================================
 
 const crypto = require("crypto");
-const { PROFILE } = require("./profile");   // ✅ CORRECT IMPORT
+const { getProfile } = require("./profile");
 const logger = require("./logger");
 
 // ── Create ID ───────────────────────────────────────────────────
@@ -30,8 +30,9 @@ function deduplicate(jobs) {
   return unique;
 }
 
-// ── Score Job ───────────────────────────────────────────────────
-function scoreJob(job) {
+// ── Score Job for a given profile ───────────────────────────────
+function scoreJob(job, profile = null) {
+  const userProfile = profile || getProfile();
 
   const text = [
     job.title || "",
@@ -43,22 +44,21 @@ function scoreJob(job) {
   let score = 0;
 
   // ✅ Skills match
-  const matched = (PROFILE.skills || []).filter(skill =>
-    text.includes(skill.toLowerCase())
+  const userSkills = userProfile.skills || [];
+  const matched = userSkills.filter(skill =>
+    skill && text.includes(String(skill).toLowerCase())
   );
   score += Math.min(matched.length * 10, 50);
 
   // ✅ Job type match
-  if ((PROFILE.jobTypeKeywords || []).some(k =>
-    text.includes(k.toLowerCase())
-  )) {
+  const jobTypes = userProfile.jobTypeKeywords || ["intern", "internship", "fresher"];
+  if (jobTypes.some(k => k && text.includes(String(k).toLowerCase()))) {
     score += 20;
   }
 
   // ✅ Location match
-  if ((PROFILE.locationKeywords || []).some(k =>
-    text.includes(k.toLowerCase())
-  )) {
+  const locations = userProfile.locationKeywords || ["remote", "india"];
+  if (locations.some(k => k && text.includes(String(k).toLowerCase()))) {
     score += 10;
   }
 
@@ -70,16 +70,19 @@ function scoreJob(job) {
 }
 
 // ── FILTER + RANK ───────────────────────────────────────────────
-function filterAndRank(jobs) {
+function filterAndRank(jobs, profile = null) {
+  const userProfile = profile || getProfile();
+  const minScore = userProfile.minMatchScore !== undefined ? userProfile.minMatchScore : 20;
+  const maxJobs = userProfile.maxJobsPerEmail || 15;
 
   const scored = jobs
-    .map(scoreJob)
-    .filter(j => j.matchScore >= (PROFILE.minMatchScore || 20))
+    .map(j => scoreJob(j, userProfile))
+    .filter(j => j.matchScore >= minScore)
     .sort((a, b) => b.matchScore - a.matchScore)
-    .slice(0, PROFILE.maxJobsPerEmail || 10);
+    .slice(0, maxJobs);
 
   logger.info(
-    `🤖 Scoring: ${jobs.length} jobs → ${scored.length} passed (≥${PROFILE.minMatchScore || 20})`
+    `🤖 Scoring for ${userProfile.email || "user"}: ${jobs.length} jobs → ${scored.length} passed (≥${minScore})`
   );
 
   return scored;
@@ -89,5 +92,6 @@ function filterAndRank(jobs) {
 module.exports = {
   assignIds,
   deduplicate,
+  scoreJob,
   filterAndRank,
 };

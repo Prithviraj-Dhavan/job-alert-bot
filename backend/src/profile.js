@@ -1,49 +1,63 @@
-const fs = require("fs");
-const path = require("path");
+// ================================================================
+//  src/profile.js
+//  Bridge for active profile compatibility with userStore
+// ================================================================
 
-const FILE_PATH = path.join(__dirname, "profile.json");
+const {
+  getActiveUser,
+  getUserByEmail,
+  saveOrUpdateUser,
+} = require("./userStore");
 
-let PROFILE = {
-  name: "Prithviraj Dhavan",
-  email: process.env.ALERT_TO || "",
-  skills: [],
-  minMatchScore: 20,
-  maxJobsPerEmail: 15,
-  jobTypeKeywords: ["intern", "internship", "fresher"],
-  locationKeywords: ["remote", "india"],
-};
-
-// Load saved profile if exists
-if (fs.existsSync(FILE_PATH)) {
-  try {
-    const data = JSON.parse(fs.readFileSync(FILE_PATH, "utf8"));
-    PROFILE = { ...PROFILE, ...data };
-    console.log("✅ Loaded profile from disk");
-  } catch (err) {
-    console.error("❌ Failed to load profile:", err.message);
+// Proxy for PROFILE so any access to PROFILE.property dynamically gets current active user
+const PROFILE = new Proxy({}, {
+  get(target, prop) {
+    const active = getActiveUser();
+    return active[prop];
+  },
+  set(target, prop, value) {
+    const active = getActiveUser();
+    active[prop] = value;
+    saveOrUpdateUser(active);
+    return true;
+  },
+  ownKeys() {
+    return Reflect.ownKeys(getActiveUser());
+  },
+  getOwnPropertyDescriptor(target, prop) {
+    return Reflect.getOwnPropertyDescriptor(getActiveUser(), prop);
   }
+});
+
+function getProfile(email) {
+  if (email) {
+    const user = getUserByEmail(email);
+    if (user) return user;
+  }
+  return getActiveUser();
 }
 
-function saveProfileToDisk() {
-  try {
-    fs.writeFileSync(FILE_PATH, JSON.stringify(PROFILE, null, 2), "utf8");
-    console.log("💾 Saved profile to disk");
-  } catch (err) {
-    console.error("❌ Failed to save profile:", err.message);
-  }
-}
-
-// 🔥 UPDATE SKILLS FROM RESUME
-function updateSkills(newSkills) {
-  PROFILE.skills = newSkills;
-  console.log("✅ Skills updated from resume:", newSkills);
-  saveProfileToDisk();
+function updateSkills(newSkills, email) {
+  const current = email ? (getUserByEmail(email) || getActiveUser()) : getActiveUser();
+  const updated = {
+    ...current,
+    skills: newSkills,
+  };
+  return saveOrUpdateUser(updated);
 }
 
 function updateProfile(newData) {
-  Object.assign(PROFILE, newData);
-  console.log("✅ Profile updated:", PROFILE);
-  saveProfileToDisk();
+  const current = getActiveUser();
+  const merged = {
+    ...current,
+    ...newData,
+  };
+  return saveOrUpdateUser(merged);
 }
 
-module.exports = { PROFILE, updateSkills, updateProfile };
+module.exports = {
+  PROFILE,
+  getProfile,
+  updateSkills,
+  updateProfile,
+};
