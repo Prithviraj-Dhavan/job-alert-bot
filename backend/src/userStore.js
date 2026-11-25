@@ -236,6 +236,7 @@ function saveOrUpdateUser(data) {
   const now = new Date().toISOString();
 
   if (existingIdx >= 0) {
+    const timeChanged = data.alertTime && data.alertTime !== users[existingIdx].alertTime;
     // Update existing user, preserve passwordHash
     users[existingIdx] = {
       ...users[existingIdx],
@@ -246,6 +247,7 @@ function saveOrUpdateUser(data) {
       timezone: data.timezone || users[existingIdx].timezone || "Asia/Kolkata",
       alertsEnabled: data.alertsEnabled !== undefined ? Boolean(data.alertsEnabled) : users[existingIdx].alertsEnabled,
       skills: Array.isArray(data.skills) ? data.skills : users[existingIdx].skills,
+      lastAlertSentDate: timeChanged ? null : users[existingIdx].lastAlertSentDate,
       updatedAt: now,
     };
     activeUserEmail = cleanEmail;

@@ -109,6 +109,14 @@ async function runJobSearch(filters = {}, targetProfile = null, options = { send
       finalJobs = filterAndRank(jobs, profile);
     }
 
+    // Fallback: If 0 jobs matched strict criteria but raw jobs exist in pool,
+    // relax threshold so the subscriber always receives their scheduled daily digest
+    if (finalJobs.length === 0 && jobs.length > 0) {
+      logger.info("ℹ️ Relaxing match threshold so subscriber receives the top active tech roles");
+      const relaxedProfile = { ...profile, minMatchScore: 0 };
+      finalJobs = filterAndRank(jobs, relaxedProfile).slice(0, 5);
+    }
+
     // Update global dashboard state
     const state = getState();
     state.lastRun = new Date().toISOString();
