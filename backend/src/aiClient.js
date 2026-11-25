@@ -1,15 +1,16 @@
 // ================================================================
 //  src/aiClient.js
-//  Node.js client for FastAPI AI Microservice (Groq LLM + pgvector)
+//  Node.js client for AI Services (Groq LLM + FastAPI + pgvector)
 // ================================================================
 
 const axios = require("axios");
 const FormData = require("form-data");
 const logger = require("./logger");
+const { filterAndRank } = require("./scorer");
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
 
-// Check if AI Microservice is alive
+// Check if FastAPI AI Microservice is alive
 async function isAiServiceHealthy() {
   try {
     const res = await axios.get(`${AI_SERVICE_URL}/ai/health`, { timeout: 2000 });
@@ -42,8 +43,50 @@ async function extractResumeViaAI(fileBuffer, originalName = "resume.pdf") {
   }
 }
 
+// ── Direct Groq LLM Grounded Explanation ────────────────────────
+async function explainWithGroqDirect(candidateSkills, candidateSummary, job) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) return null;
+  const model = process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
+
+  try {
+    const cleanDesc = (job.description || "").replace(/<[^>]*>?/gm, " ").slice(0, 800);
+    const prompt = `Candidate Verified Skills: ${(candidateSkills || []).slice(0, 15).join(", ")}
+Candidate Summary: ${candidateSummary || "Software Engineer"}
+Target Job: ${job.title} at ${job.company} (${job.location})
+Description snippet: ${cleanDesc}
+
+You are an expert AI talent recruiter. Explain why this job matches the candidate in 2 concise, professional bullet points.
+Output strictly valid JSON with this format:
+{
+  "why_this_fits_you": ["bullet point 1", "bullet point 2"]
+}`;
+
+    const res = await axios.post("https://api.groq.com/openai/v1/chat/completions", {
+      model,
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+      max_tokens: 300
+    }, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      timeout: 10000
+    });
+
+    const parsed = JSON.parse(res.data.choices[0].message.content);
+    return parsed.why_this_fits_you || null;
+  } catch (err) {
+    logger.warn(`Direct Groq explanation failed (${err.message}) for ${job.title}`);
+    return null;
+  }
+}
+
 // ── Hybrid Retrieval & Groq LLM RAG Explanations ─────────────────
 async function matchAndExplainViaAI(candidateProfile, jobs, options = {}) {
+  // 1. First, attempt FastAPI AI Microservice if running
   try {
     const payload = {
       candidate_skills: candidateProfile.skills || [],
@@ -63,20 +106,55 @@ async function matchAndExplainViaAI(candidateProfile, jobs, options = {}) {
       top_k: candidateProfile.maxJobsPerEmail || 15,
     };
 
-    logger.info(`🧠 Requesting hybrid vector search & Groq explanations for ${jobs.length} jobs...`);
+    logger.info(`🧠 Checking FastAPI AI microservice for ${jobs.length} jobs...`);
     const res = await axios.post(`${AI_SERVICE_URL}/ai/match-and-explain`, payload, {
-      timeout: 20000,
+      timeout: 6000,
     });
 
-    if (res.data && Array.isArray(res.data.ranked_jobs)) {
-      logger.info(`🎯 Received ${res.data.ranked_jobs.length} hybrid-ranked jobs with Groq explanations`);
+    if (res.data && Array.isArray(res.data.ranked_jobs) && res.data.ranked_jobs.length > 0) {
+      logger.info(`🎯 Received ${res.data.ranked_jobs.length} hybrid-ranked jobs via FastAPI`);
       return res.data.ranked_jobs;
     }
-    return null;
   } catch (err) {
-    logger.warn(`⚠️ AI Service match-and-explain failed (${err.message}). Falling back to local scorer.`);
-    return null;
+    logger.info(`ℹ️ FastAPI service offline or timed out (${err.message}). Checking direct Groq engine...`);
   }
+
+  // 2. Direct Groq LLM fallback if GROQ_API_KEY is configured
+  if (process.env.GROQ_API_KEY) {
+    try {
+      logger.info(`⚡ Utilizing direct Groq LLaMA/Qwen LLM for match explanations...`);
+      const ranked = filterAndRank(jobs, candidateProfile);
+      const topJobs = ranked.slice(0, 5);
+
+      const candidateSkills = candidateProfile.skills || [];
+      const candidateSummary = candidateProfile.summary || "";
+
+      // Fetch grounded explanations in parallel for top qualifying matches
+      const explanationPromises = topJobs.map(job =>
+        explainWithGroqDirect(candidateSkills, candidateSummary, job)
+      );
+      const explanations = await Promise.all(explanationPromises);
+
+      // Attach Groq explanations to the top jobs
+      topJobs.forEach((job, idx) => {
+        if (explanations[idx] && explanations[idx].length > 0) {
+          job.whyThisFitsYou = explanations[idx];
+          job.verdict = `Groq LLM Verified Fit (${job.matchedSkills?.length || 0} overlapping skills)`;
+        } else {
+          job.whyThisFitsYou = [
+            `Strong alignment with your profile: ${job.matchedSkills?.join(", ") || "General stack"}.`,
+            `Role matches your target seniority and location criteria.`
+          ];
+        }
+      });
+
+      return ranked;
+    } catch (groqErr) {
+      logger.warn(`Direct Groq processing encountered error: ${groqErr.message}`);
+    }
+  }
+
+  return null;
 }
 
 module.exports = {
