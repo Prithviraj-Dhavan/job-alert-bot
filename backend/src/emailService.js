@@ -198,7 +198,7 @@ async function sendEmailAlert(jobs, targetUserOrEmail = null) {
     targetEmail = (targetUserOrEmail.email || "").trim();
   } else {
     targetProfile = getProfile();
-    targetEmail = (targetProfile?.email || process.env.ALERT_TO || "").trim();
+    targetEmail = (targetProfile?.email || "").trim();
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

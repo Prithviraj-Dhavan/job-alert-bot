@@ -235,8 +235,10 @@ router.get("/run", optionalAuth, async (req, res) => {
     const email = req.user?.email || req.query?.email;
     const targetUser = email ? (getUserByEmail(email) || { ...getActiveUser(), email }) : getActiveUser();
 
-    // Default: send alert email on manual run if email is set
-    const shouldSendEmail = req.query.sendEmail === "false" ? false : Boolean(targetUser?.email);
+    // Default: send alert email on manual run only if user email is valid and sendEmail is not explicitly false
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const hasValidEmail = Boolean(targetUser?.email && emailRegex.test(targetUser.email));
+    const shouldSendEmail = req.query.sendEmail === "false" ? false : hasValidEmail;
 
     const jobs = await runJobSearch(
       { keyword, country, type },

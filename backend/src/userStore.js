@@ -11,10 +11,10 @@ const logger = require("./logger");
 const USERS_FILE = path.join(__dirname, "users.json");
 const LEGACY_PROFILE_FILE = path.join(__dirname, "profile.json");
 
-// Default profile prototype
+// Default profile prototype (generic clean defaults for any user)
 const DEFAULT_PROFILE = {
   name: "Job Seeker",
-  email: process.env.ALERT_TO || "",
+  email: "",
   skills: [
     "React",
     "Node.js",
@@ -68,7 +68,7 @@ function loadUsersFromDisk() {
       const initialUser = {
         ...DEFAULT_PROFILE,
         ...legacy,
-        email: (legacy.email || process.env.ALERT_TO || "").trim().toLowerCase(),
+        email: (legacy.email || "").trim().toLowerCase(),
         alertTime: legacy.alertTime || "09:00",
         timezone: legacy.timezone || "Asia/Kolkata",
         alertsEnabled: legacy.alertsEnabled !== false,
@@ -88,15 +88,8 @@ function loadUsersFromDisk() {
   }
 
   // Fallback if completely empty
-  const fallbackEmail = (process.env.ALERT_TO || "").trim().toLowerCase();
-  const defaultUser = {
-    ...DEFAULT_PROFILE,
-    email: fallbackEmail,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  users = fallbackEmail ? [defaultUser] : [];
-  activeUserEmail = fallbackEmail || null;
+  users = [];
+  activeUserEmail = null;
   saveUsersToDisk();
 }
 

@@ -1,51 +1,5 @@
 {
-  "activeUserEmail": "prithvirajdhavan2021@gmail.com",
-  "updatedAt": "2026-11-23T12:00:00.000Z",
-  "users": [
-    {
-      "name": "Prithviraj Dhavan",
-      "email": "prithvirajdhavan2021@gmail.com",
-      "skills": [
-        "React",
-        "Next.js",
-        "JavaScript",
-        "TypeScript",
-        "CSS3",
-        "TailwindCSS",
-        "Bootstrap",
-        "Node.js",
-        "Express.js",
-        "Java",
-        "MongoDB",
-        "PostgreSQL",
-        "MySQL",
-        "SQL",
-        "Redis",
-        "REST API",
-        "Docker",
-        "AWS",
-        "Git",
-        "CI/CD",
-        "Artificial Intelligence",
-        "LLM"
-      ],
-      "minMatchScore": 20,
-      "maxJobsPerEmail": 15,
-      "jobTypeKeywords": [
-        "intern",
-        "internship",
-        "fresher"
-      ],
-      "locationKeywords": [
-        "remote",
-        "india"
-      ],
-      "alertTime": "09:00",
-      "timezone": "Asia/Kolkata",
-      "alertsEnabled": true,
-      "lastAlertSentDate": null,
-      "createdAt": "2026-11-23T11:57:41.721Z",
-      "updatedAt": "2026-11-23T11:57:41.724Z"
-    }
-  ]
+  "activeUserEmail": null,
+  "updatedAt": "2026-11-26T00:00:00.000Z",
+  "users": []
 }

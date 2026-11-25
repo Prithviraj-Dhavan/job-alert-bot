@@ -67,11 +67,11 @@ app.listen(PORT, () => {
   logger.info(`   Subscribers     : ${users.length} registered`);
   logger.info(`   Alert Time      : Sharp at ${active.alertTime || "09:00"} (${active.timezone || "Asia/Kolkata"})`);
 
-  // Optional startup run only if RUN_ON_START is explicitly set to true
-  if (process.env.RUN_ON_START === "true" && active.email) {
-    logger.info("🚀 Running initial job search on startup...");
-    runJobSearch({}, active, { sendEmail: true }).catch(err =>
-      logger.error("Startup run failed:", err.message)
+  // Server startup: do NOT send automated emails on start. Only warm cache if explicitly requested.
+  if (process.env.RUN_ON_START === "true" && active && active.email) {
+    logger.info("🚀 Warming initial job search cache on startup (no email sent)...");
+    runJobSearch({}, active, { sendEmail: false }).catch(err =>
+      logger.error("Startup cache warmup failed:", err.message)
     );
   }
 });

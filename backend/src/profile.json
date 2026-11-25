@@ -1,39 +1,30 @@
 {
-  "name": "Prithviraj Dhavan",
-  "email": "prithvirajdhavan2021@gmail.com",
+  "name": "",
+  "email": "",
   "skills": [
     "React",
-    "Next.js",
+    "Node.js",
     "JavaScript",
     "TypeScript",
-    "CSS3",
-    "TailwindCSS",
-    "Bootstrap",
-    "Node.js",
     "Express.js",
-    "Java",
     "MongoDB",
-    "PostgreSQL",
-    "MySQL",
-    "SQL",
-    "Redis",
     "REST API",
-    "Docker",
-    "AWS",
-    "Git",
-    "CI/CD",
-    "Artificial Intelligence",
-    "LLM"
+    "Git"
   ],
   "minMatchScore": 20,
   "maxJobsPerEmail": 15,
   "jobTypeKeywords": [
     "intern",
     "internship",
-    "fresher"
+    "fresher",
+    "junior",
+    "full-time"
   ],
   "locationKeywords": [
     "remote",
     "india"
-  ]
+  ],
+  "alertTime": "09:00",
+  "timezone": "Asia/Kolkata",
+  "alertsEnabled": true
 }

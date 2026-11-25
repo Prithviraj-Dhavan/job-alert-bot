@@ -120,11 +120,15 @@ async function runJobSearch(filters = {}, targetProfile = null, options = { send
       return [];
     }
 
-    // Send email alert if enabled
-    if (options.sendEmail !== false) {
+    // Send email alert only if requested and a valid destination email is configured
+    const targetEmail = (profile?.email || "").trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (options.sendEmail !== false && targetEmail && emailRegex.test(targetEmail)) {
       await sendEmailAlert(finalJobs, profile);
       state.totalAlertsSent = (state.totalAlertsSent || 0) + 1;
-      logger.info(`📧 Dispatched alert email to ${profile.email} with ${finalJobs.length} jobs`);
+      logger.info(`📧 Dispatched alert email to ${targetEmail} with ${finalJobs.length} jobs`);
+    } else if (options.sendEmail !== false && !targetEmail) {
+      logger.info("ℹ️ Alert email skipped: No destination email configured for this search");
     }
 
     saveState(state);
