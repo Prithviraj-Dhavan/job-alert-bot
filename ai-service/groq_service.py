@@ -8,12 +8,16 @@ import os
 import json
 import logging
 from typing import Dict, Any, List
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from schemas import ResumeExtractionResult, ExtractedSkills
 
 logger = logging.getLogger("ai_service.groq")
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 
 _client = None
 
@@ -26,7 +30,7 @@ def get_groq_client():
         if _client is None:
             from groq import Groq
             _client = Groq(api_key=api_key)
-            logger.info("⚡ Groq SDK client initialized with LLaMA-3.3-70B ✅")
+            logger.info(f"⚡ Groq SDK client initialized with {os.getenv('GROQ_MODEL', GROQ_MODEL)} ✅")
         return _client
     except Exception as e:
         logger.error(f"Failed to initialize Groq client: {e}")
