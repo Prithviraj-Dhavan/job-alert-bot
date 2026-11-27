@@ -14,12 +14,13 @@
 
 ## 📸 Key Capabilities
 
-- **📡 Live Job Radar & Multi-Source Crawler**: On-demand and scheduled background crawling across verified remote APIs (Remotive, Arbeitnow) with automatic deduplication and stale posting elimination.
-- **📄 AI Resume Intelligence & Skill Extraction**: Drag-and-drop PDF resume parser that extracts candidate experience, generates professional summaries, and maps proficiencies across a 60+ technical skill taxonomy.
+- **📡 Live Job Radar & Multi-Source Crawler**: On-demand and scheduled background crawling across verified remote APIs (Remotive, Arbeitnow) with automatic deduplication, rich metadata preservation (tags, format, remote status), and stale posting elimination.
+- **🎯 Precision Opportunity & Geo-Filter Engine**: Strict word-boundary matching (`\b`) distinguishing internships from full-time roles, automated senior role disqualification, and targeted geographic scope (Remote, India tech hubs, Global, USA, Europe).
+- **📄 AI Resume Intelligence & Resilient Fallback**: Drag-and-drop PDF resume parser that routes through the FastAPI + pgvector service when online, and seamlessly fails over to direct Groq Cloud LLM (`qwen/qwen3.8-27b`) when offline.
 - **🧠 Hybrid Vector Retrieval (RAG)**: Uses 384-dimensional semantic vector embeddings stored in PostgreSQL with `pgvector` to compute cosine similarity alongside direct keyword overlap rules.
-- **🤖 Groq LLM Grounded Explanations**: LLaMA-3.3-70B generates personalized, bulleted *"Why This Fits You"* explanations for every qualifying job opportunity.
-- **⏰ Automated Morning Email Digest**: Background cron daemon runs daily at 09:00 IST to curate top-matching listings and dispatch clean, formatted email digests via Nodemailer.
-- **🎨 Editorial UI & Directional Motion**: Minimalist editorial frontend inspired by modern design standards, featuring fluid typography, directional scroll-reveal animations, responsive layouts, and full dark/light theme support.
+- **🤖 Groq LLM Grounded Explanations**: Generates personalized, bulleted *"Why This Fits You"* explanations for every qualifying job opportunity without generic AI fluff.
+- **⏰ Automated Precision Alarm & Digest**: Multi-user cron scheduler delivering alerts sharp at user-configured alert times, accompanied by an editorial email layout and automated onboarding welcome emails.
+- **🎨 Editorial UI & Directional Motion**: Minimalist editorial frontend inspired by modern design standards, featuring fluid typography, directional scroll-reveal animations, responsive layouts, authenticated session avatars, and full dark/light theme support.
 - **📊 Real-time Diagnostics**: Detailed telemetry dashboards for tracking platform harvest yield, match score distributions, active skill coverage, and live stdout streaming.
 
 ---
