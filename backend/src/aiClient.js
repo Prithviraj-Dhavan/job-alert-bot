@@ -7,6 +7,7 @@ const axios = require("axios");
 const FormData = require("form-data");
 const logger = require("./logger");
 const { filterAndRank } = require("./scorer");
+const { extractRawTextFromPDF } = require("./resumeParser");
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
 
@@ -20,8 +21,75 @@ async function isAiServiceHealthy() {
   }
 }
 
-// ── AI Resume Skill Extraction (PDF & 60+ Skills) ────────────────
+// ── Direct Groq Cloud AI Resume Skill Extraction (Node.js fallback) ──
+async function extractResumeWithGroqDirect(rawText) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey || !rawText || !rawText.trim()) return null;
+  const model = process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
+
+  try {
+    const prompt = `You are an expert AI resume parsing engine.
+Analyze the following resume text and extract candidate information in strict valid JSON format.
+Extract all technical skills into categorized buckets and provide an all_skills array.
+
+Resume text:
+"""
+${rawText.slice(0, 4000)}
+"""
+
+Respond ONLY with a JSON object matching this schema:
+{
+  "candidate_name": "Full Name",
+  "email": "candidate@example.com",
+  "years_experience": 2.5,
+  "professional_summary": "Crisp 2-sentence summary of candidate background and strengths",
+  "top_domains": ["Full-Stack", "Backend Engineering", "AI Systems"],
+  "skills": {
+    "all_skills": ["Python", "React", "Node.js", "Docker", "PostgreSQL"],
+    "languages": ["Python", "TypeScript"],
+    "frontend": ["React", "Next.js"],
+    "backend": ["FastAPI", "Node.js"],
+    "database": ["PostgreSQL"],
+    "devops_cloud": ["Docker"],
+    "ai_ml_data": ["Groq"],
+    "tools_methods": ["Git"]
+  }
+}`;
+
+    const res = await axios.post("https://api.groq.com/openai/v1/chat/completions", {
+      model,
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.1,
+      max_tokens: 1000
+    }, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      timeout: 12000
+    });
+
+    const parsed = JSON.parse(res.data.choices[0].message.content);
+    if (!parsed.skills) parsed.skills = {};
+    if (!Array.isArray(parsed.skills.all_skills) || parsed.skills.all_skills.length === 0) {
+      const collected = [];
+      for (const [k, v] of Object.entries(parsed.skills)) {
+        if (Array.isArray(v)) collected.push(...v);
+      }
+      parsed.skills.all_skills = [...new Set(collected)];
+    }
+    parsed.source = `Groq Cloud AI (${model})`;
+    return parsed;
+  } catch (err) {
+    logger.warn(`Direct Groq resume extraction failed (${err.message})`);
+    return null;
+  }
+}
+
+// ── AI Resume Skill Extraction (FastAPI + Direct Groq fallback) ────
 async function extractResumeViaAI(fileBuffer, originalName = "resume.pdf") {
+  // Step 1: Try FastAPI AI microservice (if running on port 8000)
   try {
     const form = new FormData();
     form.append("file", fileBuffer, {
@@ -32,15 +100,33 @@ async function extractResumeViaAI(fileBuffer, originalName = "resume.pdf") {
     logger.info(`🤖 Routing resume extraction to FastAPI AI service (${AI_SERVICE_URL})...`);
     const res = await axios.post(`${AI_SERVICE_URL}/ai/extract-resume`, form, {
       headers: form.getHeaders(),
-      timeout: 15000,
+      timeout: 8000,
     });
 
-    logger.info(`✨ AI Service extracted ${res.data?.skills?.all_skills?.length || 0} skills with structured schema`);
-    return res.data;
+    if (res.data?.skills?.all_skills?.length > 0) {
+      logger.info(`✨ AI Service extracted ${res.data.skills.all_skills.length} skills with structured schema`);
+      res.data.source = "FastAPI + pgvector + Groq";
+      return res.data;
+    }
   } catch (err) {
-    logger.warn(`⚠️ AI Service extraction failed (${err.message}). Falling back to local PDF extractor.`);
-    return null;
+    logger.warn(`FastAPI AI Service unavailable (${err.message}). Trying Direct Groq LLM extraction...`);
   }
+
+  // Step 2: Direct Groq Cloud AI fallback (Node.js -> Groq)
+  try {
+    const rawText = await extractRawTextFromPDF(fileBuffer);
+    if (rawText && rawText.trim().length > 0) {
+      const groqResult = await extractResumeWithGroqDirect(rawText);
+      if (groqResult && groqResult.skills?.all_skills?.length > 0) {
+        logger.info(`⚡ Direct Groq LLM extracted ${groqResult.skills.all_skills.length} skills for ${groqResult.candidate_name || "Candidate"}`);
+        return groqResult;
+      }
+    }
+  } catch (err) {
+    logger.warn(`Direct Groq extraction failed: ${err.message}`);
+  }
+
+  return null;
 }
 
 // ── Direct Groq LLM Grounded Explanation ────────────────────────
