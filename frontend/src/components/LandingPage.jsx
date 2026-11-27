@@ -34,8 +34,19 @@ export default function LandingPage({
   onOpenMatching,
   onOpenTerminal,
   themeMode,
-  onToggleTheme
+  onToggleTheme,
+  currentUser,
+  onLogout,
 }) {
+  // Deterministic avatar color based on first char of name/email
+  const AVATAR_COLORS = ["#ec4899", "#6366f1", "#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6"];
+  function avatarColor(user) {
+    const seed = (user?.name || user?.email || "U").charCodeAt(0);
+    return AVATAR_COLORS[seed % AVATAR_COLORS.length];
+  }
+  const avatarInitial = currentUser
+    ? (currentUser.name?.charAt(0) || currentUser.email?.charAt(0) || "U").toUpperCase()
+    : null;
   useScrollReveal();
   const [openFaqs, setOpenFaqs] = useState({ 0: true, 1: true });
 
@@ -137,25 +148,61 @@ export default function LandingPage({
                 </span>
               </button>
             )}
-            <button
-              onClick={onOpenAuth}
-              className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low px-3 py-1.5 rounded-md transition-all cursor-pointer"
-            >
-              Log in
-            </button>
-            <button
-              onClick={onOpenAuth}
-              className="btn-join-now"
-            >
-              Join now
-            </button>
-            <button
-              onClick={onOpenDashboard}
-              className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center cursor-pointer transition-all hover:scale-110 hover:shadow-md"
-              title="Launch JobPulse Radar"
-            >
-              <span className="material-symbols-outlined text-[18px]">person</span>
-            </button>
+            {currentUser ? (
+              /* ── Logged-in: avatar circle + name + logout ── */
+              <div className="flex items-center gap-3">
+                <div
+                  style={{ background: avatarColor(currentUser) }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer select-none shadow-sm"
+                  title={currentUser.name || currentUser.email}
+                  onClick={onOpenDashboard}
+                >
+                  <span
+                    style={{
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "15px",
+                      lineHeight: 1,
+                      letterSpacing: "0.01em",
+                    }}
+                  >
+                    {avatarInitial}
+                  </span>
+                </div>
+                <span className="font-label-md text-label-md text-on-surface hidden sm:block">
+                  {currentUser.name?.split(" ")[0] || currentUser.email}
+                </span>
+                <button
+                  onClick={onLogout}
+                  className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low px-3 py-1.5 rounded-md transition-all cursor-pointer"
+                >
+                  Log out
+                </button>
+              </div>
+            ) : (
+              /* ── Not logged in: original Log in / Join now buttons ── */
+              <>
+                <button
+                  onClick={onOpenAuth}
+                  className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low px-3 py-1.5 rounded-md transition-all cursor-pointer"
+                >
+                  Log in
+                </button>
+                <button
+                  onClick={onOpenAuth}
+                  className="btn-join-now"
+                >
+                  Join now
+                </button>
+                <button
+                  onClick={onOpenDashboard}
+                  className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center cursor-pointer transition-all hover:scale-110 hover:shadow-md"
+                  title="Launch JobPulse Radar"
+                >
+                  <span className="material-symbols-outlined text-[18px]">person</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
