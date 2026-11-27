@@ -165,4 +165,4 @@ async function extractSkillsFromPDF(buffer) {
   }
 }
 
-module.exports = { extractSkillsFromPDF };
+module.exports = { extractSkillsFromPDF, extractRawTextFromPDF };
