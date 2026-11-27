@@ -413,6 +413,8 @@ function App() {
           onOpenTerminal={() => setActiveTab("terminal")}
           themeMode={themeMode}
           onToggleTheme={toggleTheme}
+          currentUser={currentUser}
+          onLogout={handleLogout}
         />
 
         {/* Floating Quick-Switch Dock into Live Job Radar */}
