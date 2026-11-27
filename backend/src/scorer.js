@@ -38,28 +38,50 @@ function scoreJob(job, profile = null) {
     job.title || "",
     job.description || "",
     job.company || "",
-    job.location || ""
+    job.location || "",
+    job.jobType || "",
+    (job.tags || []).join(" ")
   ].join(" ").toLowerCase();
 
   let score = 0;
 
-  // ✅ Skills match
+  // ✅ Skills match (up to 50 points: 10 pts per matching skill)
   const userSkills = userProfile.skills || [];
-  const matched = userSkills.filter(skill =>
-    skill && text.includes(String(skill).toLowerCase())
-  );
+  const matched = userSkills.filter(skill => {
+    if (!skill || !String(skill).trim()) return false;
+    const s = String(skill).trim().toLowerCase();
+    // Word boundary test or substring for multi-word skills
+    if (s.length <= 4) {
+      const boundaryRegex = new RegExp(`\\b${s.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}\\b`, "i");
+      return boundaryRegex.test(text);
+    }
+    return text.includes(s);
+  });
   score += Math.min(matched.length * 10, 50);
 
-  // ✅ Job type match
+  // ✅ Job type match (up to 25 points) - word boundary matching
   const jobTypes = userProfile.jobTypeKeywords || ["intern", "internship", "fresher"];
-  if (jobTypes.some(k => k && text.includes(String(k).toLowerCase()))) {
-    score += 20;
+  const matchesJobType = jobTypes.some(k => {
+    if (!k) return false;
+    const clean = String(k).trim().toLowerCase();
+    const regex = new RegExp(`\\b${clean.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}\\b`, "i");
+    return regex.test(job.title || "") || regex.test(job.jobType || "") || (job.tags || []).some(t => regex.test(t));
+  });
+  if (matchesJobType) {
+    score += 25;
   }
 
-  // ✅ Location match
+  // ✅ Location match (up to 25 points)
   const locations = userProfile.locationKeywords || ["remote", "india"];
-  if (locations.some(k => k && text.includes(String(k).toLowerCase()))) {
-    score += 10;
+  const loc = (job.location || "").toLowerCase();
+  const isLocMatched = locations.some(k => {
+    if (!k) return false;
+    const clean = String(k).trim().toLowerCase();
+    if (clean === "remote") return job.isRemote || loc.includes("remote");
+    return loc.includes(clean);
+  });
+  if (isLocMatched) {
+    score += 25;
   }
 
   return {
