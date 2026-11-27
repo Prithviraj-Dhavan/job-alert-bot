@@ -26,7 +26,7 @@ const { generateToken, requireAuth, optionalAuth } = require("./auth");
 const { updateSkills } = require("./profile");
 const { getState } = require("./store");
 const { getLogs } = require("./logger");
-const { sendEmailAlert } = require("./emailService");
+const { sendEmailAlert, sendWelcomeEmail } = require("./emailService");
 const logger = require("./logger");
 
 // ── AUTHENTICATION ROUTES ────────────────────────────────────────
@@ -37,6 +37,12 @@ router.post("/auth/register", async (req, res) => {
     const { email, password, name } = req.body;
     const user = await registerUser({ email, password, name });
     const token = generateToken(user);
+
+    // Send welcome email (non-blocking — registration succeeds regardless)
+    sendWelcomeEmail(user).catch((err) =>
+      logger.warn(`[Auth] Welcome email failed for ${email}: ${err.message}`)
+    );
+
     res.status(201).json({
       success: true,
       message: `Welcome, ${user.name}! Your account has been created.`,
